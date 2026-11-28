@@ -8,6 +8,7 @@ package interceptor
 
 import (
 	"context"
+	"io"
 	"testing"
 	"time"
 
@@ -360,7 +361,17 @@ func (s *MetricsInterceptorTestSuite) TestMetricsServerInterceptorParamsWithExis
 	hist := promMetrics.Durations.WithLabelValues(
 		"grpc.testing.TestService", methodName, string(methodType), "", codes.OK.String(), "value").(prometheus.Histogram)
 
-	s.Require().NoError(s.makeCall(client))
+	if s.IsUnary {
+		s.Require().NoError(s.makeCall(client))
+	} else {
+		stream, streamErr := client.StreamingOutputCall(context.Background(), &grpc_testing.StreamingOutputCallRequest{})
+		s.Require().NoError(streamErr)
+		_, streamErr = stream.Recv()
+		s.Require().NoError(streamErr)
+		// The metric is recorded after the handler returns, so wait for the end of the stream.
+		_, streamErr = stream.Recv()
+		s.Require().ErrorIs(streamErr, io.EOF)
+	}
 
 	testutil.RequireSamplesCountInHistogram(s.T(), hist, 1)
 }
