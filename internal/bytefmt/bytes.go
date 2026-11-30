@@ -68,6 +68,13 @@ func ToBytes(s string) (uint64, error) {
 		return 0, errInvalidByteQuantity
 	}
 
+	// Integer byte counts can exceed the precision of float64.
+	if s[i:] == "B" {
+		if bytes, err := strconv.ParseUint(s[:i], 10, 64); err == nil {
+			return bytes, nil
+		}
+	}
+
 	bytes, err := strconv.ParseFloat(s[:i], 64)
 	if err != nil || bytes < 0 {
 		return 0, errInvalidByteQuantity

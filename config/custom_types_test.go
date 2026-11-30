@@ -304,3 +304,35 @@ func TestTimeDuration_MarshalText(t *testing.T) {
 		})
 	}
 }
+
+func TestByteSize_MarshalRoundTrip(t *testing.T) {
+	formats := []struct {
+		name      string
+		marshal   func(*ByteSize) ([]byte, error)
+		unmarshal func([]byte, *ByteSize) error
+	}{
+		{"JSON", func(b *ByteSize) ([]byte, error) { return json.Marshal(b) },
+			func(data []byte, b *ByteSize) error { return json.Unmarshal(data, b) }},
+		{"YAML", func(b *ByteSize) ([]byte, error) { return yaml.Marshal(b) },
+			func(data []byte, b *ByteSize) error { return yaml.Unmarshal(data, b) }},
+		{"Text", (*ByteSize).MarshalText, func(data []byte, b *ByteSize) error { return b.UnmarshalText(data) }},
+	}
+
+	for _, format := range formats {
+		t.Run(format.name, func(t *testing.T) {
+			for _, size := range []ByteSize{0, 512, 1536, 2 * 1024 * 1024, 2*1024*1024 + 13, 1<<53 + 1, ^ByteSize(0)} {
+				data, err := format.marshal(&size)
+				if err != nil {
+					t.Fatalf("marshal %d: %v", size, err)
+				}
+				var decoded ByteSize
+				if err := format.unmarshal(data, &decoded); err != nil {
+					t.Fatalf("unmarshal %q: %v", data, err)
+				}
+				if decoded != size {
+					t.Errorf("%d serialized as %q and decoded as %d", size, data, decoded)
+				}
+			}
+		})
+	}
+}

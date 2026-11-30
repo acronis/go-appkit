@@ -74,22 +74,31 @@ func (b ByteSize) String() string {
 	return bytefmt.ByteSize(uint64(b))
 }
 
+// marshalString preserves the compact representation when it can round-trip.
+func (b ByteSize) marshalString() string {
+	s := b.String()
+	if parsed, err := parseByteSizeFromString(s); err == nil && parsed == b {
+		return s
+	}
+	return strconv.FormatUint(uint64(b), 10) + "B"
+}
+
 // MarshalJSON encodes as a human-readable string in JSON.
 // Implements json.Marshaler interface.
 func (b ByteSize) MarshalJSON() ([]byte, error) {
-	return json.Marshal(b.String())
+	return json.Marshal(b.marshalString())
 }
 
 // MarshalYAML encodes as a human-readable string in YAML.
 // Implements yaml.Marshaler interface.
 func (b ByteSize) MarshalYAML() (interface{}, error) {
-	return b.String(), nil
+	return b.marshalString(), nil
 }
 
 // MarshalText encodes as a human-readable string in text.
 // Implements encoding.TextMarshaler interface.
 func (b *ByteSize) MarshalText() ([]byte, error) {
-	return []byte(b.String()), nil
+	return []byte(b.marshalString()), nil
 }
 
 func parseByteSizeFromString(s string) (ByteSize, error) {
