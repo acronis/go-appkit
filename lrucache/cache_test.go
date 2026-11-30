@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -468,6 +469,43 @@ func TestLRUCache_GetOrLoad_GetOrLoadWithTTL(t *testing.T) {
 		require.Equal(t, 999, v)
 		require.EqualValues(t, 1, callCount.Load())
 		assertPrometheusMetrics(t, expectedMetrics{EntriesAmount: 1, MissesTotal: numGoroutines, HitsTotal: 1}, metrics)
+	})
+}
+
+func TestLRUCache_GetOrLoadWithTTL_NonPositiveTTL(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const defaultTTL = time.Second
+		cache, err := NewWithOpts[string, string](10, nil, Options{DefaultTTL: defaultTTL})
+		require.NoError(t, err)
+
+		_, _, err = cache.GetOrLoad("default", func(key string) (string, error) {
+			return key, nil
+		})
+		require.NoError(t, err)
+
+		for _, tt := range []struct {
+			key string
+			ttl time.Duration
+		}{
+			{key: "zero", ttl: 0},
+			{key: "negative", ttl: -time.Second},
+		} {
+			_, _, err := cache.GetOrLoadWithTTL(tt.key, func(key string) (string, time.Duration, error) {
+				return key, tt.ttl, nil
+			})
+			require.NoError(t, err)
+		}
+
+		time.Sleep(2 * defaultTTL)
+
+		_, found := cache.Get("default")
+		assert.False(t, found, "GetOrLoad should use the default TTL")
+		for _, key := range []string{"zero", "negative"} {
+			value, found := cache.Get(key)
+			if assert.True(t, found, "entry %q should not expire", key) {
+				assert.Equal(t, key, value)
+			}
+		}
 	})
 }
 

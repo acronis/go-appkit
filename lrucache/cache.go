@@ -208,9 +208,6 @@ func (c *LRUCache[K, V]) GetOrLoadWithTTL(
 		if valErr != nil {
 			return singleFlightCallResult[V]{value: val, exists: false}, valErr
 		}
-		if ttl <= 0 {
-			ttl = c.defaultTTL
-		}
 		c.AddWithTTL(key, val, ttl)
 		return singleFlightCallResult[V]{value: val, exists: false}, nil
 	})
